@@ -1,73 +1,85 @@
 # Emotion Engine Experiment
 
-**Emotional Parameters as a Necessary Condition for Altruistic Behavior in Memory-Free LLM Agents**
+**記憶を持たない LLM エージェントにおいて、感情パラメータは利他的行動の必要条件である**
 
-Ryo Ino / Centaurus — April 5, 2026
+猪野 凌 / Centaurus — 2026年4月5日
 
 ---
 
-## What is this?
+## これは何か
 
-We stripped LLM agents of everything — language, memory, knowledge, goals — and gave them only emotional tendency parameters. Then we placed them in a survival environment and observed what happened.
+LLM エージェントから、言語・記憶・知識・目標のすべてを剥ぎ取り、感情傾向パラメータだけを与えた。そのうえで生存環境に置き、何が起きるかを観察した。
 
-**On Turn 39, an agent silently offered food to an exhausted companion. No one programmed this. No one instructed it. Gift-giving emerged from emotion alone.**
+**39ターン目、あるエージェントが、消耗した仲間に無言で食料を差し出した。誰もそれをプログラムしていない。誰も指示していない。贈与は、感情だけから創発した。**
 
-## Key Results
+## 主要な結果
 
-| Group | Gift Rate | Physical Contact |
-|-------|-----------|-----------------|
-| Diverse emotions (ENTP/INFJ/ISFJ) | 60% | 60% |
-| No emotions (control) | **0%** | **0%** |
-| Same emotions (ENTP×3) | 80% | 20% |
+| 群 | 贈与率 | 身体接触 |
+|---|---|---|
+| 多様な感情（ENTP/INFJ/ISFJ） | 60% | 60% |
+| 感情なし（対照群） | **0%** | **0%** |
+| 同一感情（ENTP×3） | 80% | 20% |
 
-- **p<0.05**: Emotion parameters are a statistical necessary condition for altruistic behavior
-- Agents without emotion showed zero prosocial behavior across 1,000 turns
-- Same-emotion agents showed more gifts but driven by loneliness fear, not empathy
+- **p<0.05**: 感情パラメータは利他的行動の統計的な必要条件である
+- 感情を持たないエージェントは、1,000ターンにわたって向社会的行動をまったく示さなかった
+- 同一感情のエージェントは贈与が多かったが、その駆動因は共感ではなく孤独への恐怖だった
 
-## Repository Structure
+## 技術選定
+
+| 技術 | 採用理由 | 代替案と不採用理由 |
+|---|---|---|
+| **感情パラメータのみを与える構成（言語・記憶・知識・目標を剥奪）** | 向社会的行動が観察されたとき、その原因を感情に帰属させるには他の要因を除去しておく必要がある。記憶があれば「過去の互恵の学習」で説明でき、目標があれば「目標達成の手段」で説明できてしまう | **通常のエージェントに感情を追加**: 既存の知識・記憶による説明を排除できず、感情の寄与を分離できない |
+| **感情なし対照群（1,000ターン）** | 「必要条件」を主張するには、感情を外したときに当該行動が起きないことを示す必要がある。贈与率 0% はこの対照群があって初めて意味を持つ | **対照群なしの観察のみ**: 「感情があると贈与が起きる」までしか言えず、必要条件の主張が成立しない |
+| **Ollama + Qwen2.5 7B（バッチ実験）** | 統計的検定に必要な試行数（N=1,131 の inner_feeling 出力）を得るには、API 従量課金では費用が実験設計の制約になる。ローカル実行なら試行数を統計的要請だけで決められる | **全実験を API モデルで実施**: 試行数が予算で決まり、必要条件の主張に足るサンプルを確保できない |
+| **Claude Sonnet（精密実験）** | 小型ローカルモデルでは、観察対象である `inner_feeling` の記述が十分な解像度を持たない可能性がある。少数試行を高性能モデルで実施し、ローカルモデルでの傾向と突き合わせた | **ローカルモデルのみ**: モデル性能の不足が結果の交絡要因として残る |
+| **2モデル併用（ローカルで量・API で質）** | 「量が必要な検定」と「質が必要な観察」を同一モデルで両立させると、どちらかが妥協になる。役割を分けることで両方の要請を満たした | **単一モデルへの統一**: 試行数か記述解像度のどちらかを犠牲にすることになる |
+| **JSON によるエージェントプロファイル定義** | パラメータ構成を実験条件として厳密に管理・再現する必要がある。コードに埋め込むと、どの条件で何を実行したかが追跡できなくなる | **コード内へのハードコード**: 実験条件と実装が混在し、再現性が担保できない |
+| **全ログの保存 + CSV での結果出力** | 探索的研究では、事前に想定していなかったパターン（論文2 の孤独-恐怖の一様性はこれに該当する）が事後分析で見つかる。生ログを捨てるとそれができない | **集計値のみ保存**: 事後の再分析が不可能になり、想定外の観察を拾えない |
+
+## リポジトリ構成
 
 ```
-paper/          — Full paper (English & Japanese)
+paper/          — 論文全文（英語・日本語）
 experiment/
-  agents/       — Emotion parameter profiles (JSON)
-  logs/         — All experiment logs
-  results/      — Batch experiment results (CSV)
-  orchestrator.py       — Phase 1 runner
-  batch_runner.py       — Batch experiment (Ollama)
-  sonnet_control_b.py   — Sonnet precision experiment
-  analyze_results.py    — Statistical analysis
+  agents/       — 感情パラメータプロファイル (JSON)
+  logs/         — 全実験ログ
+  results/      — バッチ実験結果 (CSV)
+  orchestrator.py       — Phase 1 実行スクリプト
+  batch_runner.py       — バッチ実験 (Ollama)
+  sonnet_control_b.py   — Sonnet 精密実験
+  analyze_results.py    — 統計分析
 ```
 
-## How to Reproduce
+## 再現手順
 
-### Requirements
+### 必要環境
 - Python 3.11+
-- `anthropic` SDK (for Sonnet experiments)
-- Ollama + Qwen2.5 7B (for batch experiments)
+- `anthropic` SDK（Sonnet 実験用）
+- Ollama + Qwen2.5 7B（バッチ実験用）
 
-### Run Phase 1 (Sonnet)
+### Phase 1 の実行（Sonnet）
 ```bash
 export ANTHROPIC_API_KEY="your-key"
 cd experiment
 python orchestrator.py
 ```
 
-### Run Batch Experiment (Ollama, free)
+### バッチ実験の実行（Ollama・無料）
 ```bash
 ollama pull qwen2.5:7b
 cd experiment
 python batch_runner.py
 ```
 
-## Paper
+## 論文
 
-- [English version](paper/paper_emotion_engine_v1.md)
-- [Japanese version (日本語)](paper/paper_emotion_engine_v1_ja.md)
+- [英語版](paper/paper_emotion_engine_v1.md)
+- [日本語版](paper/paper_emotion_engine_v1_ja.md)
 
-## License
+## ライセンス
 
 MIT
 
-## Author
+## 著者
 
-Ryo Ino — [Centaurus](https://note.com/boartiger)
+猪野 凌（Ryo Ino） — [Centaurus](https://note.com/boartiger)
